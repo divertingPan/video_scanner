@@ -1,4 +1,4 @@
-"""Main application window for video_scanner v0.4.0 (PySide6 + pyqtgraph)."""
+"""Main application window for video_scanner v0.4.1 (PySide6 + pyqtgraph)."""
 from __future__ import annotations
 
 import os
@@ -81,7 +81,7 @@ def _default_app_icon() -> QtGui.QIcon:
             p = os.path.join(root, *rel)
             if os.path.isfile(p):
                 ico = QtGui.QIcon(p)
-                if not ico.isNull():
+                if not ico.isNull() and ico.availableSizes():
                     return ico
     return QtGui.QIcon()
 
@@ -104,6 +104,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._syncing = False
         self._need_reset_view = False
         self._last_live_frame = -1
+        self._pre_job_frame = 0
         self._job: Optional[ScanJob] = None
         self._job_direction: int = 1
         self._motion_task: Optional[BackgroundTask] = None
@@ -581,15 +582,15 @@ class MainWindow(QtWidgets.QMainWindow):
         self.cmb_theme.blockSignals(False)
         self.btn_lang.setText(tr("lang_btn"))
 
-        self.tb_pan.setText(f"✋ {tr('tb_pan')}")
-        self.tb_zoom_in.setText(f"➕ {tr('tb_zoom_in')}")
-        self.tb_zoom_out.setText(f"➖ {tr('tb_zoom_out')}")
-        self.tb_reset.setText(f"🔄 {tr('tb_reset')}")
-        self.tb_position.setText(f"📍 {tr('tb_position')}")
-        self.tb_mask.setText(f"🔲 {tr('tb_mask')}")
-        self.tb_width.setText(f"📏 {tr('tb_width')}")
-        self.tb_delete.setText(f"🗑 {tr('tb_delete')}")
-        self.tb_info.setText(f"ℹ {tr('tb_info')}")
+        self.tb_pan.setText(tr("tb_pan"))
+        self.tb_zoom_in.setText(tr("tb_zoom_in"))
+        self.tb_zoom_out.setText(tr("tb_zoom_out"))
+        self.tb_reset.setText(tr("tb_reset"))
+        self.tb_position.setText(tr("tb_position"))
+        self.tb_mask.setText(tr("tb_mask"))
+        self.tb_width.setText(tr("tb_width"))
+        self.tb_delete.setText(tr("tb_delete"))
+        self.tb_info.setText(tr("tb_info"))
 
         self.tb_pan.setToolTip(tr("tip_pan"))
         self.tb_zoom_in.setToolTip(tr("tip_zoom_in"))
@@ -671,16 +672,18 @@ class MainWindow(QtWidgets.QMainWindow):
     def _show_info_dialog(self) -> None:
         dlg = QtWidgets.QDialog(self)
         dlg.setWindowTitle(tr("info_title"))
-        dlg.resize(640, 420)
+        dlg.resize(680, 540)
         lay = QtWidgets.QVBoxLayout(dlg)
         browser = QtWidgets.QTextBrowser()
-        browser.setOpenExternalLinks(False)
+        browser.setOpenExternalLinks(True)
         style = (
             "<style>"
             "body { font-size: 13px; line-height: 1.45; }"
             "table { border-collapse: collapse; width: 100%; }"
             "th, td { padding: 6px 8px; text-align: left; }"
             "li { margin-bottom: 4px; }"
+            "hr { margin: 12px 0; }"
+            "p { margin: 6px 0; }"
             "</style>"
         )
         browser.setHtml(style + tr("info_html"))
@@ -815,18 +818,23 @@ class MainWindow(QtWidgets.QMainWindow):
         frame = max(0, min(self.slider_frame.maximum(), int(frame)))
         self._on_frame_changed(frame)
 
+    def _sync_frame_indicators(self, frame: int) -> None:
+        """Update timeline slider/spinbox, adaptive chart cursor and width band without seeking."""
+        clamped = max(0, min(self.slider_frame.maximum(), int(frame)))
+        self._syncing = True
+        try:
+            self.slider_frame.setValue(clamped)
+            self.spin_frame.setValue(clamped)
+        finally:
+            self._syncing = False
+        self.seg_table.set_cursor(clamped)
+        if self._is_adaptive():
+            self.preview.set_adaptive(True, self.seg_table.width_at(clamped))
+
     def _on_frame_changed(self, frame: int) -> None:
         if self._syncing or self._video_info is None:
             return
-        self._syncing = True
-        try:
-            self.slider_frame.setValue(frame)
-            self.spin_frame.setValue(frame)
-        finally:
-            self._syncing = False
-        self.seg_table.set_cursor(frame)
-        if self._is_adaptive():
-            self.preview.set_adaptive(True, self.seg_table.width_at(frame))
+        self._sync_frame_indicators(frame)
         if not self._is_busy():
             self._request_preview(frame)
 
@@ -1169,6 +1177,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._save_settings()
         self._last_out_dir = cfg.output_dir()
         self._job_direction = cfg.effective_direction()
+        self._pre_job_frame = int(self.slider_frame.value())
         self._last_live_frame = -1
         self.ribbon.clear()
         self.progress_bar.setValue(0)
@@ -1230,6 +1239,9 @@ class MainWindow(QtWidgets.QMainWindow):
             if snap.stage == "preparing":
                 self.lbl_prog.setText(tr("st_preparing"))
             elif snap.stage == "processing":
+                if snap.frames_done > 0 or snap.preview_frame >= 0:
+                    live_f = max(0, snap.frames_done - 1) if snap.frames_done > 0 else snap.preview_frame
+                    self._sync_frame_indicators(live_f)
                 pct = int(round(1000.0 * snap.frames_done / snap.total_est)) if snap.total_est > 0 else 0
                 self.progress_bar.setValue(max(0, min(1000, pct)))
                 self.lbl_prog.setText(tr(
@@ -1241,6 +1253,8 @@ class MainWindow(QtWidgets.QMainWindow):
                     tiles=snap.tiles_saved,
                 ))
             elif snap.stage == "finalizing":
+                if snap.frames_done > 0:
+                    self._sync_frame_indicators(snap.frames_done - 1)
                 if snap.total_est > 0:
                     pct = int(round(1000.0 * snap.frames_done / snap.total_est))
                     self.progress_bar.setValue(max(self.progress_bar.value(), min(999, pct)))
@@ -1250,6 +1264,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self._job.join(timeout=2.0)
                 self._job = None
                 self.preview.set_live_label("")
+                self._sync_frame_indicators(self._pre_job_frame)
                 if snap.stage == "done":
                     self.progress_bar.setValue(1000)
                     self.lbl_prog.setText(tr(
@@ -1262,7 +1277,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     self.lbl_prog.setText(tr("st_error"))
                     QtWidgets.QMessageBox.critical(self, tr("dlg_error"), snap.error)
                 self._update_ui_state()
-                self._request_preview()
+                self._request_preview(self._pre_job_frame)
 
     # ------------------------------------------------------------------ QSettings & exit
     def _load_settings(self) -> None:

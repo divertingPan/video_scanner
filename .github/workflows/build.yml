@@ -43,10 +43,10 @@ jobs:
         run: |
           if [ -f "build_exe.spec" ]; then
             echo "workdir=." >> "$GITHUB_OUTPUT"
-          elif [ -f "v040/build_exe.spec" ]; then
-            echo "workdir=v040" >> "$GITHUB_OUTPUT"
+          elif [ -f "v041/build_exe.spec" ]; then
+            echo "workdir=v041" >> "$GITHUB_OUTPUT"
           else
-            echo "ERROR: build_exe.spec not found in repo root or v040/" >&2
+            echo "ERROR: build_exe.spec not found in repo root or v041/" >&2
             exit 1
           fi
 
@@ -56,6 +56,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r "${{ steps.dirs.outputs.workdir }}/requirements.txt"
           pip install pyinstaller pillow
+
+      - name: Verify PyAV & core imports
+        shell: bash
+        working-directory: ${{ steps.dirs.outputs.workdir }}
+        run: |
+          python -c "import av, cv2, PySide6; from av.codec.hwaccel import hwdevices_available; from core.hwaccel import list_decoders; print('av:', av.__version__, 'hw:', hwdevices_available(), 'decoders:', [d.label for d in list_decoders()])"
 
       - name: Build with PyInstaller
         shell: bash
@@ -69,7 +75,7 @@ jobs:
         working-directory: ${{ steps.dirs.outputs.workdir }}
         run: |
           New-Item -ItemType Directory -Force -Path release_out | Out-Null
-          Compress-Archive -Path "dist\VideoScanner_v0.4.0.exe" -DestinationPath "release_out\${{ matrix.artifact }}.zip" -Force
+          Compress-Archive -Path "dist\VideoScanner_v0.4.1.exe" -DestinationPath "release_out\${{ matrix.artifact }}.zip" -Force
 
       - name: Package Linux artifact
         if: runner.os == 'Linux'
@@ -77,8 +83,8 @@ jobs:
         working-directory: ${{ steps.dirs.outputs.workdir }}
         run: |
           mkdir -p release_out
-          chmod +x dist/VideoScanner_v0.4.0
-          tar -czf "release_out/${{ matrix.artifact }}.tar.gz" -C dist VideoScanner_v0.4.0
+          chmod +x dist/VideoScanner_v0.4.1
+          tar -czf "release_out/${{ matrix.artifact }}.tar.gz" -C dist VideoScanner_v0.4.1
 
       - name: Package macOS artifact
         if: runner.os == 'macOS'
@@ -86,7 +92,7 @@ jobs:
         working-directory: ${{ steps.dirs.outputs.workdir }}
         run: |
           mkdir -p release_out
-          ditto -c -k --sequesterRsrc --keepParent "dist/VideoScanner_v0.4.0.app" "release_out/${{ matrix.artifact }}.zip"
+          ditto -c -k --sequesterRsrc --keepParent "dist/VideoScanner_v0.4.1.app" "release_out/${{ matrix.artifact }}.zip"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4

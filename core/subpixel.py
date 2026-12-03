@@ -89,6 +89,56 @@ def sample_strip(img: np.ndarray, x_start: float, count: int, interp: int,
     return cv2.warpPerspective(img, A, (count, h), flags=flags, borderMode=cv2.BORDER_REFLECT_101)
 
 
+def sample_strip_raw(raw, x_start: float, count: int, interp: int,
+                     M: Optional[np.ndarray] = None) -> np.ndarray:
+    """Sample a stabilized strip from a ``RawFrame`` (or ndarray) with local ROI color conversion.
+
+    For YUV ``RawFrame`` inputs, only the bounding box mapped by ``M`` around
+    the requested strip is converted from YUV to BGR24, avoiding full-frame
+    color conversion. Falls back to full-frame BGR if the mapped box crosses
+    the image border so ``BORDER_REFLECT_101`` semantics remain identical.
+    """
+    if isinstance(raw, np.ndarray):
+        return sample_strip(raw, x_start, count, interp, M)
+    h, w = raw.height, raw.width
+    if count <= 0:
+        return np.empty((h, 0, 3), np.uint8)
+    if raw.bgr is not None:
+        return sample_strip(raw.bgr, x_start, count, interp, M)
+
+    # Project the 4 strip corners through A = M @ T(x_start) into source coordinates
+    T = _translation(x_start)
+    A = T if M is None else (M @ T)
+    corners = np.array([
+        [0.0, 0.0, 1.0],
+        [float(count - 1), 0.0, 1.0],
+        [0.0, float(h - 1), 1.0],
+        [float(count - 1), float(h - 1), 1.0],
+    ], dtype=np.float64)
+    src = (A @ corners.T).T
+    if np.any(np.abs(src[:, 2]) < 1e-9):
+        return sample_strip(raw.to_bgr(), x_start, count, interp, M)
+    sx = src[:, 0] / src[:, 2]
+    sy = src[:, 1] / src[:, 2]
+    margin = 8  # covers Lanczos4 (4px) + even chroma alignment safety margin
+    bx0 = int(math.floor(float(sx.min()))) - margin
+    bx1 = int(math.ceil(float(sx.max()))) + margin + 1
+    by0 = int(math.floor(float(sy.min()))) - margin
+    by1 = int(math.ceil(float(sy.max()))) + margin + 1
+
+    # If the strip projects outside the image frame, full BGR preserves exact border reflection
+    if bx0 < 0 or by0 < 0 or bx1 > w or by1 > h:
+        return sample_strip(raw.to_bgr(), x_start, count, interp, M)
+
+    patch, ox, oy = raw.crop_bgr(bx0, by0, bx1, by1)
+    shift = np.array([[1.0, 0.0, -float(ox)], [0.0, 1.0, -float(oy)], [0.0, 0.0, 1.0]])
+    A_local = shift @ A
+    flags = interp | cv2.WARP_INVERSE_MAP
+    if abs(A_local[2, 0]) < 1e-12 and abs(A_local[2, 1]) < 1e-12 and abs(A_local[2, 2] - 1.0) < 1e-12:
+        return cv2.warpAffine(patch, A_local[:2], (count, h), flags=flags, borderMode=cv2.BORDER_REFLECT_101)
+    return cv2.warpPerspective(patch, A_local, (count, h), flags=flags, borderMode=cv2.BORDER_REFLECT_101)
+
+
 def chunk_source_start(position: float, phase: float, direction: int, feather: int) -> float:
     """Source x of the left-most sampled column (including feather columns)."""
     if direction == 0:

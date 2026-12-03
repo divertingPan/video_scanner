@@ -13,17 +13,21 @@ from .hwaccel import open_capture
 from .stabilizer import Stabilizer
 from .video_io import read_frame_at
 
-_FEATURES = dict(maxCorners=200, qualityLevel=0.01, minDistance=5, blockSize=7)
+_FEATURES = dict(maxCorners=400, qualityLevel=0.01, minDistance=5, blockSize=7)
 _LK = dict(winSize=(21, 21), maxLevel=5,
            criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 20, 0.03))
+_MIN_MOVING_DX = 0.5
 
 
 def horizontal_motion(frame_1: np.ndarray, frame_2: np.ndarray, mask: Optional[Mask] = None,
-                      max_dy: float = 2.0) -> Optional[float]:
-    """Median horizontal displacement (px) of features inside ``mask``.
+                      max_dy: float = 2.0, min_dx: float = _MIN_MOVING_DX) -> Optional[float]:
+    """Median horizontal displacement (px) of moving features inside ``mask``.
 
     Positive = the object moves to the right. ``None`` if nothing trackable.
-    Uses a forward-backward consistency check to reject bad tracks.
+    Uses a forward-backward consistency check to reject bad tracks and removes
+    stationary / near-zero displacement features (``|dx| < min_dx``) before
+    computing the median so static background inside the mask does not pull
+    the speed to zero when the moving object has few keypoints.
     """
     g1 = cv2.cvtColor(frame_1, cv2.COLOR_BGR2GRAY) if frame_1.ndim == 3 else frame_1
     g2 = cv2.cvtColor(frame_2, cv2.COLOR_BGR2GRAY) if frame_2.ndim == 3 else frame_2
@@ -46,9 +50,48 @@ def horizontal_motion(frame_1: np.ndarray, frame_2: np.ndarray, mask: Optional[M
     fb = np.linalg.norm((p0 - p0r).reshape(-1, 2), axis=1)
     d = (p1 - p0).reshape(-1, 2)
     ok &= (fb < 1.0) & (np.abs(d[:, 1]) < max_dy)
+    if min_dx > 0:
+        ok &= np.abs(d[:, 0]) >= min_dx
     if ok.sum() < 3:
         return None
-    return float(np.median(d[ok, 0]))
+    med = float(np.median(d[ok, 0]))
+    if min_dx > 0 and abs(med) < min_dx:
+        return None
+    return med
+
+
+def _fill_missing_widths(raw_samples: List[Tuple[int, int, Optional[float]]]) -> List[Tuple[int, float]]:
+    """Fill missing (None) sample widths using adjacent valid samples."""
+    valid_indices = [idx for idx, (_, _, w) in enumerate(raw_samples) if w is not None]
+    if not valid_indices:
+        return [(seg_start, 0.0) for seg_start, _, _ in raw_samples]
+
+    filled: List[Tuple[int, float]] = []
+    pos = 0
+    for idx, (seg_start, fidx, w) in enumerate(raw_samples):
+        if w is not None:
+            filled.append((seg_start, w))
+            continue
+        while pos < len(valid_indices) and valid_indices[pos] < idx:
+            pos += 1
+        if pos == 0:
+            est = raw_samples[valid_indices[0]][2]
+        elif pos >= len(valid_indices):
+            est = raw_samples[valid_indices[-1]][2]
+        else:
+            prev_i = valid_indices[pos - 1]
+            next_i = valid_indices[pos]
+            _, prev_f, prev_w = raw_samples[prev_i]
+            _, next_f, next_w = raw_samples[next_i]
+            assert prev_w is not None and next_w is not None
+            if prev_w * next_w > 0 and next_f > prev_f:
+                t = (fidx - prev_f) / float(next_f - prev_f)
+                est = round(prev_w + t * (next_w - prev_w), 2)
+            else:
+                est = prev_w
+        assert est is not None
+        filled.append((seg_start, est))
+    return filled
 
 
 @dataclass
@@ -85,39 +128,38 @@ def estimate_segments(video_path: str, total_frames: int, start: int, samples: i
             stab = Stabilizer(stab_cfg, anchor, mask)
         length = max(3, total_frames - start)
         step = max(1, (length - 3) // samples)
-        last_w: Optional[float] = None
+        raw_samples: List[Tuple[int, int, Optional[float]]] = []
         for i in range(samples):
             if cancel.is_set():
                 res.cancelled = True
                 break
             fidx = start + i * step
-            cap.set(cv2.CAP_PROP_POS_FRAMES, fidx)
             frames = []
-            for _ in range(3):
-                ok, fr = cap.read()
-                if not ok:
-                    break
-                frames.append(fr)
+            first_fr = read_frame_at(cap, fidx)
+            if first_fr is not None:
+                frames.append(first_fr)
+                for _ in range(2):
+                    ok, fr = cap.read_bgr()
+                    if not ok or fr is None:
+                        break
+                    frames.append(fr)
             if len(frames) < 2:
                 break
             if stab is not None:
                 frames = [stab.warp_full(f, stab.estimate(f)[0]) for f in frames]
             ws = [horizontal_motion(frames[j], frames[j + 1], mask) for j in range(len(frames) - 1)]
-            ws = [w for w in ws if w is not None]
+            ws = [w for w in ws if w is not None and w != 0.0]
+            w: Optional[float] = None
             if ws:
-                w = round(float(np.mean(ws)), 2)
-                last_w = w
-            else:
+                cand = round(float(np.mean(ws)), 2)
+                if abs(cand) >= _MIN_MOVING_DX:
+                    w = cand
+            if w is None:
                 res.failed_samples.append(fidx)
-                w = last_w if last_w is not None else 0.0
-            res.segments.append((0 if i == 0 else fidx, w))
+            raw_samples.append((0 if i == 0 else fidx, fidx, w))
             if progress:
                 progress(i + 1, samples)
-        # samples that failed before any success inherit the first valid width
-        valid = [w for _, w in res.segments if w != 0]
-        if valid:
-            first = valid[0]
-            res.segments = [(s, first if w == 0 else w) for s, w in res.segments]
+        res.segments = _fill_missing_widths(raw_samples)
         return res
     finally:
         cap.release()

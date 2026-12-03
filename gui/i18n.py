@@ -16,15 +16,15 @@ S = {
     "no_video": ("No video loaded — open one or drop a file here", "未加载视频 —— 点击打开或把文件拖进来"),
     "video_info": ("{w}×{h} · {fps:.2f} fps · {n} frames · {codec}", "{w}×{h} · {fps:.2f} fps · {n} 帧 · {codec}"),
     # toolbar
-    "tb_pan": ("Pan", "拖动视角"),
-    "tb_zoom_in": ("Zoom in", "放大"),
-    "tb_zoom_out": ("Zoom out", "缩小"),
-    "tb_reset": ("Reset view", "默认视角"),
-    "tb_position": ("Scanning position", "设置扫描位置"),
-    "tb_mask": ("Mask", "设置 mask"),
-    "tb_width": ("Width", "设置宽度"),
-    "tb_delete": ("Delete", "删除"),
-    "tb_info": ("Info", "说明"),
+    "tb_pan": ("✋ Pan", "✋ 拖动视角"),
+    "tb_zoom_in": ("➕ Zoom in", "➕ 放大"),
+    "tb_zoom_out": ("➖ Zoom out", "➖ 缩小"),
+    "tb_reset": ("🔄 Reset view", "🔄 默认视角"),
+    "tb_position": ("📍 Scanning position", "📍 扫描位置"),
+    "tb_mask": ("🔲 Mask", "🔲 mask"),
+    "tb_width": ("📏 Width", "📏 条带宽度"),
+    "tb_delete": ("🗑 Delete", "🗑 删除"),
+    "tb_info": ("ℹ️ Info", "ℹ️ 说明"),
     "del_position": ("Delete scanning position", "删除扫描位置"),
     "del_mask": ("Delete mask", "删除 mask"),
     "del_width": ("Delete width", "删除宽度"),
@@ -50,18 +50,27 @@ S = {
         "<tr><td>🔄 Reset view</td><td>action</td><td>Fit the frame to the window</td></tr>"
         "<tr><td>📍 Scanning position</td><td>mode</td><td>Click on the image to place the line; drag the line to adjust</td></tr>"
         "<tr><td>🔲 Mask</td><td>mode</td><td>A default rectangle is placed if none exists; drag edges / corners to resize, drag inside to move</td></tr>"
-        "<tr><td>📏 Width</td><td>mode (manual only)</td><td>A 5 px band is placed at the position if none exists; drag its right edge to change the width (fractional, 2 decimals). The view zooms to the position automatically and is restored on exit</td></tr>"
+        "<tr><td>📏 Width</td><td>mode (manual only)</td><td>A 5 px band is placed at the scanning position if none exists; drag its right edge to change the width (fractional, 2 decimals). The view zooms to the position automatically and is restored on exit</td></tr>"
         "<tr><td>🗑 Delete</td><td>action</td><td>Delete the element of the current mode; in pan mode a menu lets you choose</td></tr>"
-        "<tr><td>ℹ Info</td><td>action</td><td>Show this toolbar operation guide</td></tr>"
+        "<tr><td>ℹ️ Info</td><td>action</td><td>Show this toolbar operation guide</td></tr>"
         "</table><br>"
         "<ul>"
-        "<li>Outside their edit mode the position line, mask and width band stay visible but cannot be dragged.</li>"
-        "<li>The left edge of the width band is the position (the strip is <code>frame[:, pos:pos+w]</code>).</li>"
+        "<li>Outside their edit mode the scanning position line, mask and width band stay visible but cannot be dragged.</li>"
+        "<li>The left edge of the width band is the scanning position.</li>"
         "<li>In adaptive mode the band shows (read-only) the width that will be used for the current frame.</li>"
         "<li>The mask marks the moving object: motion detection looks for features <b>inside</b> it, the stabilizer <b>outside</b> it.</li>"
         "<li>Live panorama strip (bottom): drag horizontally to inspect earlier parts, double-click to resume following the newest end.</li>"
         "<li>Shortcuts: ←/→ one frame, Shift+←/→ ten frames, Ctrl+O open a video.</li>"
-        "</ul>",
+        "</ul>"
+        "<hr>"
+        "<p><b>About &amp; Statement</b></p>"
+        "<p>Developed by <b>divertingPan</b> · GitHub: "
+        "<a href='https://github.com/divertingPan'>https://github.com/divertingPan</a></p>"
+        "<p><b>Statement:</b> This software does not connect to the internet, runs completely offline, "
+        "and does not collect any information. It is solely used for reading videos and image processing. "
+        "Its source code is on GitHub: "
+        "<a href='https://github.com/divertingPan/video_scanner'>https://github.com/divertingPan/video_scanner</a>. "
+        "The software is completely open-source and free to use.</p>",
         "<table border='1' cellspacing='0' cellpadding='4'>"
         "<tr><th>按钮</th><th>类型</th><th>行为</th></tr>"
         "<tr><td>✋ 拖动视角</td><td>模式（默认）</td><td>左键拖拽平移画面</td></tr>"
@@ -69,18 +78,26 @@ S = {
         "<tr><td>🔄 默认视角</td><td>单击动作</td><td>适应窗口</td></tr>"
         "<tr><td>📍 设置扫描位置</td><td>模式</td><td>在图上单击放置竖线；之后拖动竖线调整位置</td></tr>"
         "<tr><td>🔲 mask</td><td>模式</td><td>进入时若还没有 mask，就在画面中央放一个默认矩形；拖动边、角缩放，拖动内部平移</td></tr>"
-        "<tr><td>📏 宽度</td><td>模式（仅 manual）</td><td>若还没有宽度带，则在 position 处放一个 5 px 的带；拖动右边缘调宽度（支持 2 位小数）。进入时自动放大到 position 附近，退出时恢复原视角</td></tr>"
+        "<tr><td>📏 条带宽度</td><td>模式（仅手动模式）</td><td>若还没有宽度带，则在扫描位置处放一个 5 px 的带；拖动右边缘调宽度（支持 2 位小数）。进入时自动放大到扫描位置附近，退出时恢复原视角</td></tr>"
         "<tr><td>🗑 删除</td><td>单击动作</td><td>删除当前模式对应的元素；在拖动视角模式下点击会弹出菜单让你选择</td></tr>"
-        "<tr><td>ℹ 说明</td><td>单击动作</td><td>显示本工具栏操作说明</td></tr>"
+        "<tr><td>ℹ️ 说明</td><td>单击动作</td><td>显示本工具栏操作说明</td></tr>"
         "</table><br>"
         "<ul>"
-        "<li>退出编辑模式后，position、mask、宽度带仍然显示，但不能拖动。</li>"
-        "<li>宽度带的左边缘就是 position（条带取 <code>frame[:, pos:pos+w]</code>）。</li>"
-        "<li>adaptive 模式下，宽度带只读显示当前帧将使用的宽度。</li>"
+        "<li>退出编辑模式后，扫描位置、mask、宽度带仍然显示，但不能拖动。</li>"
+        "<li>宽度带的左边缘就是扫描位置。</li>"
+        "<li>自适应模式下，宽度带只读显示当前帧将使用的宽度。</li>"
         "<li>mask 圈出运动物体：运动检测在框<b>内</b>找特征，稳定器在框<b>外</b>找特征。</li>"
         "<li>底部实时长图滚动带：左右拖拽可回看已拼接部分，双击恢复自动跟随最新端。</li>"
         "<li>快捷键：←/→ 逐帧，Shift+←/→ 跳 10 帧，Ctrl+O 打开视频。</li>"
-        "</ul>"),
+        "</ul>"
+        "<hr>"
+        "<p><b>关于与声明</b></p>"
+        "<p>由 <b>divertingPan</b> 开发，GitHub："
+        "<a href='https://github.com/divertingPan'>https://github.com/divertingPan</a></p>"
+        "<p><b>声明：</b>本软件不连网，完全离线运行，且不会收集任何信息，仅作为读取视频和图像处理用。"
+        "其源码在 GitHub 链接："
+        "<a href='https://github.com/divertingPan/video_scanner'>https://github.com/divertingPan/video_scanner</a>，"
+        "软件完全开源，免费使用。</p>"),
     # panels
     "grp_decoder": ("Decoder", "解码"),
     "probing": ("probing…", "检测中…"),
@@ -119,7 +136,7 @@ S = {
     "model_similarity": ("Similarity (4 DOF)", "相似 (4DOF)"),
     "model_homography": ("Homography (8 DOF)", "单应 (8DOF)"),
     "workers": ("Threads (0 = auto)", "线程数（0 = 自动）"),
-    "grp_segments": ("Segments (adaptive)", "分段（自适应）"),
+    "grp_segments": ("Strip width (adaptive)", "条带宽度（自适应）"),
     "seg_start": ("Start frame", "起始帧"),
     "seg_width": ("Width", "宽度"),
     "seg_add": ("Add row", "添加行"),
@@ -134,15 +151,15 @@ S = {
     "st_ready": ("Ready", "就绪"),
     "st_preparing": ("Preparing…", "准备中…"),
     "st_processing": ("{done}/{total} frames · {fps:.1f} fps · ETA {eta} · tiles saved {tiles}",
-                      "{done}/{total} 帧 · {fps:.1f} fps · 剩余 {eta} · 已保存 tile {tiles}"),
-    "st_finalizing": ("Saving the last tile…", "正在保存最后一个 tile…"),
+                      "{done}/{total} 帧 · {fps:.1f} fps · 剩余 {eta} · 已保存图块 {tiles}"),
+    "st_finalizing": ("Saving the last tile…", "正在保存最后一个图块…"),
     "st_done": ("Done: {tiles} tiles, {cols} px wide, {sec:.1f} s ({fps:.1f} fps)",
-                "完成：{tiles} 张 tile，共 {cols} px，耗时 {sec:.1f} 秒（{fps:.1f} fps）"),
-    "st_stopped": ("Stopped: saved {tiles} tiles ({cols} px)", "已停止：已保存 {tiles} 张 tile（共 {cols} px）"),
+                "完成：{tiles} 张图块，共 {cols} px，耗时 {sec:.1f} 秒（{fps:.1f} fps）"),
+    "st_stopped": ("Stopped: saved {tiles} tiles ({cols} px)", "已停止：已保存 {tiles} 张图块（共 {cols} px）"),
     "st_error": ("Error — see the message", "出错 —— 请查看提示"),
     "st_motion": ("Calculating movement… {i}/{n}", "计算运动中… {i}/{n}"),
-    "st_motion_done": ("↑ Segments calculated (editable){warn}", "↑ 分段已计算（可编辑）{warn}"),
-    "st_motion_warn": (" · {n} samples failed and reuse the previous width", " · {n} 个采样失败，沿用前一个宽度"),
+    "st_motion_done": ("↑ Adaptive strip widths calculated (editable){warn}", "↑ 自适应条带宽度已计算（可编辑）{warn}"),
+    "st_motion_warn": (" · {n} samples failed and were filled from adjacent widths", " · {n} 个采样失败，已由相邻宽度自动补全"),
     "hover": ("x={x}  y={y}  RGB({r},{g},{b})", "x={x}  y={y}  RGB({r},{g},{b})"),
     "live": ("LIVE · frame {f}", "实时 · 第 {f} 帧"),
     # dialogs

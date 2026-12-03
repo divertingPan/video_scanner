@@ -21,7 +21,7 @@ from . import __version__
 from .config import ScanConfig
 from .hwaccel import open_capture
 from .stabilizer import StabDiag, Stabilizer
-from .subpixel import INTERP_FLAGS, Stitcher, StripPlanner, chunk_source_start, sample_strip
+from .subpixel import INTERP_FLAGS, Stitcher, StripPlanner, chunk_source_start, sample_strip, sample_strip_raw
 from .tile_writer import TileWriter, write_json
 from .video_io import FrameReader, VideoInfo, read_frame_at, read_info
 
@@ -214,9 +214,10 @@ class ScanJob:
                 st.update(stage="processing")
 
                 def task(frame, x0, count, want_prev):
-                    M, diag = stab.estimate(frame)
-                    chunk = sample_strip(frame, x0, count, interp, M) if M is not None else None
-                    prev = stab.warp_preview(frame, M) if want_prev else None
+                    gray = frame.gray() if hasattr(frame, "gray") else frame
+                    M, diag = stab.estimate(gray)
+                    chunk = sample_strip_raw(frame, x0, count, interp, M) if M is not None else None
+                    prev = stab.warp_preview(frame.to_bgr() if hasattr(frame, "to_bgr") else frame, M) if want_prev else None
                     return M, diag, chunk, (frame if chunk is None else None), prev
 
                 last_good: Optional[np.ndarray] = None
@@ -231,7 +232,7 @@ class ScanJob:
                         diag.fallback = True
                         stab_fail += 1
                         x0, count = frame_meta[idx]
-                        chunk = sample_strip(frame, x0, count, interp, last_good)
+                        chunk = sample_strip_raw(frame, x0, count, interp, last_good)
                     else:
                         last_good = M
                     stab_log.write(diag.row(idx) + "\n")

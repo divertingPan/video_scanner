@@ -56,9 +56,14 @@ class StabilizerConfig:
 
 @dataclass
 class DecoderConfig:
-    """Which backend / hardware acceleration to use for decoding."""
-    kind: str = "software"   # software | d3d11 | vaapi | any | avfoundation
-    device: int = -1         # adapter index for hardware decoders
+    """Which backend / hardware acceleration to use for decoding (PyAV).
+
+    Supported ``kind`` values:
+      ``software`` | ``d3d12va`` | ``d3d11va`` | ``cuda`` | ``videotoolbox`` | ``vaapi`` | ``auto``
+    Legacy aliases ``d3d11``, ``avfoundation``, ``any`` are mapped automatically.
+    """
+    kind: str = "software"
+    device: int = -1         # adapter / device index for hardware decoders (-1 = default)
     label: str = "Software (CPU)"
 
 

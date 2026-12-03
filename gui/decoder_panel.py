@@ -7,7 +7,7 @@ from typing import List, Optional, Tuple
 from PySide6 import QtCore, QtWidgets
 
 from core.config import DecoderConfig
-from core.hwaccel import ProbeResult, list_decoders, probe_decoder
+from core.hwaccel import ProbeResult, list_decoders, normalize_decoder, probe_decoder
 from .i18n import tr
 
 
@@ -50,8 +50,9 @@ class DecoderPanel(QtWidgets.QGroupBox):
         return self._options[idx]
 
     def set_by_key(self, kind: str, device: int) -> None:
+        norm = normalize_decoder(DecoderConfig(kind=kind, device=device))
         for i, opt in enumerate(self._options):
-            if opt.kind == kind and opt.device == device:
+            if opt.kind == norm.kind and opt.device == norm.device:
                 self.combo.blockSignals(True)
                 self.combo.setCurrentIndex(i)
                 self.combo.blockSignals(False)
@@ -94,7 +95,7 @@ class DecoderPanel(QtWidgets.QGroupBox):
             self._poll_timer.start()
 
         def worker() -> None:
-            res = probe_decoder(path, dec, n_frames=30)
+            res = probe_decoder(path, dec, n_frames=60)
             with self._lock:
                 if seq == self._probe_seq:
                     self._pending_result = (seq, res)

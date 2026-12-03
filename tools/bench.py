@@ -1,6 +1,6 @@
 """Headless benchmark / regression tool.
 
-Examples (run from the v040 folder):
+Examples (run from the project root folder):
     python -m tools.bench ../test.mp4 --pos 200 --width 5 --dir 1 --split 2000 --out ../_bench/new
     python -m tools.bench ../test.mp4 --pos 200 --width 5 --dir 1 --split 2000 --out ../_bench/old --legacy
     python -m tools.bench --compare ../_bench/old/test ../_bench/new/test
@@ -24,6 +24,7 @@ ROOT = os.path.dirname(V040)
 if V040 not in sys.path:
     sys.path.insert(0, V040)
 
+from core import __version__  # noqa: E402
 from core.config import DecoderConfig, ScanConfig, StabilizerConfig  # noqa: E402
 from core.pipeline import ScanJob  # noqa: E402
 from core.video_io import read_info  # noqa: E402
@@ -180,7 +181,7 @@ def main(argv=None):
             cols, frames = snap.columns, snap.frames_done
             extra = f" | stab fallbacks {snap.stab_failures} | decoder: {snap.decoder_msg}"
     dt = time.perf_counter() - t0
-    print(f"{'legacy' if a.legacy else 'v0.4.0'}: {frames} frames, panorama width {cols}px, "
+    print(f"{'legacy' if a.legacy else f'v{__version__}'}: {frames} frames, panorama width {cols}px, "
           f"{dt:.2f}s ({frames / dt:.1f} fps), peak RSS {mem.peak / 2**20:.0f} MB "
           f"(base {mem.base / 2**20:.0f} MB){extra}")
 

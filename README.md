@@ -1,6 +1,8 @@
+**English** | [中文](readme_cn.md)
+
 [![GPLv3 License](https://img.shields.io/badge/License-GPL%20v3-yellow.svg)](https://opensource.org/licenses/)
 
-:star: **2026 update:** The new version (v 0.4.0) with better performance and appearance has been released: https://github.com/divertingPan/video_scanner/releases
+:star: **2026 update:** The new version with better performance and appearance has been released: https://github.com/divertingPan/video_scanner/releases
 
 📷 And if you are interested in making a physical hardware camera, see: https://github.com/divertingPan/Line_Scan_Camera
 
@@ -18,9 +20,19 @@ Generate the scanning image from a video
 
 How to use the source code: run main.py within a python env (install the requirement packages)
 
-How to use the release software: run the executable 'scan_ver_0.4.0'
+How to use the release software: run the executable 'scan_ver_0.4.1'
 
-(I have not fully test the Mac and Ubuntu version software. If you meet any bugs, pls raise issues.)
+(I have not fully tested the Mac and Ubuntu version software. If you meet any bugs, pls raise issues.)
+
+## v0.4.1:
+
+some bugs are fixed:
+
+Now the time indicator (under the preview window, and in the adaptive speed detection chart) can be shown correctly during processing.
+
+The decoder selection are updated.
+
+Details can be found in the change log.
 
 ## v0.4.0:
 

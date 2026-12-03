@@ -73,11 +73,16 @@ class PreviewWorker:
     def _read(self, idx: int) -> Optional[np.ndarray]:
         if idx in self._cache:
             return self._cache[idx]
-        if idx != self._next_pos:
-            self._cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
-        ok, f = self._cap.read()
-        self._next_pos = idx + 1 if ok else -1
-        if not ok:
+        if self._cap is None or not self._cap.isOpened():
+            return None
+        if idx == self._next_pos:
+            ok, f = self._cap.read_bgr()
+            if not ok:
+                f = None
+        else:
+            f = self._cap.read_frame_at(idx)
+        self._next_pos = idx + 1 if f is not None else -1
+        if f is None:
             return None
         if len(self._cache) > 4:
             for k in sorted(self._cache)[:-3]:

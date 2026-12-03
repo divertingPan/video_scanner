@@ -1,3 +1,3 @@
-"""video_scanner v0.4.0 core (GUI independent)."""
+"""video_scanner v0.4.1 core (GUI independent)."""
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"
