@@ -32,7 +32,24 @@
 
 更新了视频解码器的选择方式。
 
-具体内容请参阅更新日志（change log）。
+具体内容请参阅更新日志（[change log](https://github.com/divertingPan/video_scanner/releases)）。
+
+⚠️ 如果无法打开Ubuntu版本的软件，请查看终端输出，若显示：
+
+```shell
+qt.qpa.plugin: From 6.5.0, xcb-cursor0 or libxcb-cursor0 is needed to load the Qt xcb platform plugin.
+qt.qpa.plugin: Could not load the Qt platform plugin "xcb" in "" even though it was found.
+This application failed to start because no Qt platform plugin could be initialized. Reinstalling the application may fix this problem.
+
+Available platform plugins are: wayland-brcm, wayland-egl, wayland, minimal, linuxfb, vkkhrdisplay, minimalegl, eglfs, vnc, xcb, offscreen.
+```
+
+请尝试：
+
+```shell
+sudo apt-get update
+sudo apt-get install libxcb-cursor0
+```
 
 ## v0.4.0：
 

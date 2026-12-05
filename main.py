@@ -5,6 +5,7 @@ from contextlib import suppress
 import os
 import struct
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -16,6 +17,11 @@ def _resource_candidates(*rel_parts: str) -> list[str]:
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
         roots.append(meipass)
+    if getattr(sys, "frozen", False):
+        exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+        roots.append(exe_dir)
+        if sys.platform == "darwin":
+            roots.append(os.path.abspath(os.path.join(exe_dir, "..", "Resources")))
     roots.append(HERE)
     roots.append(os.path.dirname(HERE))
     return [os.path.join(r, *rel_parts) for r in roots]
@@ -127,18 +133,83 @@ def _apply_windows_taskbar_icon(win, icon_path: str | None) -> None:
 
 
 def _has_pyi_splash() -> bool:
-    with suppress(ModuleNotFoundError):
-        import pyi_splash  # type: ignore  # noqa: F401
-        return True
+    if not os.environ.get("_PYI_SPLASH_IPC"):
+        return False
+    with suppress(ModuleNotFoundError, Exception):
+        import pyi_splash  # type: ignore
+
+        is_alive = getattr(pyi_splash, "is_alive", None)
+        return bool(is_alive()) if callable(is_alive) else True
     return False
 
 
 def _close_pyi_splash() -> None:
+    if not os.environ.get("_PYI_SPLASH_IPC"):
+        return
     with suppress(ModuleNotFoundError, Exception):
         import pyi_splash  # type: ignore
 
-        pyi_splash.update_text("loaded...")
-        pyi_splash.close()
+        is_alive = getattr(pyi_splash, "is_alive", None)
+        if not callable(is_alive) or is_alive():
+            pyi_splash.update_text("loaded...")
+            pyi_splash.close()
+
+
+def _show_qt_splash(app, splash_path: str | None):
+    """Create, show, and flush a Qt splash screen across Windows/Linux/macOS."""
+    if not splash_path or not os.path.isfile(splash_path):
+        return None, 0.0
+
+    from PySide6 import QtCore, QtGui, QtWidgets
+
+    pm = QtGui.QPixmap(splash_path)
+    if pm.isNull():
+        return None, 0.0
+
+    target_logical_w = 560
+    screen = app.primaryScreen()
+    dpr = float(screen.devicePixelRatio()) if screen is not None else 1.0
+    if dpr < 1.0:
+        dpr = 1.0
+    if pm.width() > target_logical_w:
+        target_px_w = min(pm.width(), int(round(target_logical_w * dpr)))
+        if target_px_w < pm.width():
+            pm = pm.scaledToWidth(
+                target_px_w, QtCore.Qt.TransformationMode.SmoothTransformation
+            )
+        pm.setDevicePixelRatio(pm.width() / float(target_logical_w))
+
+    splash = QtWidgets.QSplashScreen(
+        pm, QtCore.Qt.WindowType.WindowStaysOnTopHint
+    )
+    if screen is not None:
+        geo = screen.availableGeometry()
+        splash.move(
+            geo.x() + (geo.width() - splash.width()) // 2,
+            geo.y() + (geo.height() - splash.height()) // 2,
+        )
+
+    splash.show()
+    splash.raise_()
+    splash.repaint()
+    app.processEvents()
+
+    # On Linux (X11/Wayland) and macOS, window mapping & expose happen asynchronously.
+    # Pump events briefly until exposed so the image is actually rendered on screen
+    # before heavy synchronous imports (cv2, av, pyqtgraph, MainWindow) block Qt.
+    deadline = time.monotonic() + 0.25
+    handle = splash.windowHandle()
+    while time.monotonic() < deadline:
+        app.processEvents(QtCore.QEventLoop.ProcessEventsFlag.AllEvents, 20)
+        if handle is None:
+            handle = splash.windowHandle()
+        if handle is not None and handle.isExposed():
+            splash.repaint()
+            app.processEvents()
+            break
+        time.sleep(0.01)
+
+    return splash, time.monotonic()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -160,28 +231,39 @@ def main(argv: list[str] | None = None) -> int:
         app.setWindowIcon(app_icon)
 
     qt_splash: QtWidgets.QSplashScreen | None = None
+    splash_shown_at = 0.0
     if not _has_pyi_splash() and os.environ.get("QT_QPA_PLATFORM") != "offscreen":
         splash_path = find_asset("assets", "startup.png") or find_asset("startup.png")
-        if splash_path:
-            pm = QtGui.QPixmap(splash_path)
-            if not pm.isNull():
-                if pm.width() > 560:
-                    pm = pm.scaledToWidth(
-                        560, QtCore.Qt.TransformationMode.SmoothTransformation
-                    )
-                qt_splash = QtWidgets.QSplashScreen(
-                    pm, QtCore.Qt.WindowType.WindowStaysOnTopHint
-                )
-                qt_splash.show()
-                app.processEvents()
+        qt_splash, splash_shown_at = _show_qt_splash(app, splash_path)
 
-    from gui.main_window import MainWindow
+    try:
+        from gui.main_window import MainWindow
 
-    win = MainWindow(app)
+        if qt_splash is not None:
+            app.processEvents()
+
+        win = MainWindow(app)
+    except Exception:
+        if qt_splash is not None:
+            qt_splash.close()
+        _close_pyi_splash()
+        raise
+
     if not app_icon.isNull():
         win.setWindowIcon(app_icon)
+
+    # Ensure Qt splash stays visible long enough to be perceived on fast startups
+    if qt_splash is not None and splash_shown_at > 0.0:
+        min_display_sec = 0.6
+        remaining = min_display_sec - (time.monotonic() - splash_shown_at)
+        while remaining > 0:
+            app.processEvents(QtCore.QEventLoop.ProcessEventsFlag.AllEvents, 20)
+            time.sleep(min(0.02, remaining))
+            remaining = min_display_sec - (time.monotonic() - splash_shown_at)
+
     win.show()
     _apply_windows_taskbar_icon(win, icon_path)
+    app.processEvents()
 
     if qt_splash is not None:
         qt_splash.finish(win)

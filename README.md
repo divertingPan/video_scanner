@@ -32,7 +32,26 @@ Now the time indicator (under the preview window, and in the adaptive speed dete
 
 The decoder selection are updated.
 
-Details can be found in the change log.
+Details can be found in the [change log](https://github.com/divertingPan/video_scanner/releases).
+
+⚠️ If you cannot running on Ubuntu, pls check the terminal output, if shows:
+
+```shell
+qt.qpa.plugin: From 6.5.0, xcb-cursor0 or libxcb-cursor0 is needed to load the Qt xcb platform plugin.
+qt.qpa.plugin: Could not load the Qt platform plugin "xcb" in "" even though it was found.
+This application failed to start because no Qt platform plugin could be initialized. Reinstalling the application may fix this problem.
+
+Available platform plugins are: wayland-brcm, wayland-egl, wayland, minimal, linuxfb, vkkhrdisplay, minimalegl, eglfs, vnc, xcb, offscreen.
+```
+
+Try:
+
+```shell
+sudo apt-get update
+sudo apt-get install libxcb-cursor0
+```
+
+
 
 ## v0.4.0:
 

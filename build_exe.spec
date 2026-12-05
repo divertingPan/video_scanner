@@ -16,6 +16,7 @@ SPLASH_FILE = os.path.join(ASSETS_DIR, "startup.png")
 
 IS_WIN = sys.platform.startswith("win")
 IS_MAC = sys.platform == "darwin"
+USE_PYI_SPLASH = IS_WIN and os.path.isfile(SPLASH_FILE)
 
 
 def _collect_pyav():
@@ -78,16 +79,16 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter", "matplotlib"],
+    excludes=["tkinter", "matplotlib", *([] if USE_PYI_SPLASH else ["pyi_splash"])],
     noarchive=False,
 )
 
 pyz = PYZ(a.pure)
 
-# PyInstaller's native bootloader Splash is supported on Windows (on macOS/Linux
-# main.py automatically falls back to Qt's QSplashScreen using assets/startup.png).
+# PyInstaller's native bootloader Splash is enabled on Windows; on Linux/macOS
+# pyi_splash is excluded and main.py displays Qt's QSplashScreen using assets/startup.png.
 splash_items = []
-if IS_WIN and os.path.isfile(SPLASH_FILE):
+if USE_PYI_SPLASH:
     splash = Splash(
         SPLASH_FILE,
         binaries=a.binaries,
