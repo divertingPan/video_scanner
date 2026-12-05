@@ -85,8 +85,9 @@ a = Analysis(
 
 pyz = PYZ(a.pure)
 
-# PyInstaller's native bootloader Splash is enabled on Windows; on Linux/macOS
-# pyi_splash is excluded and main.py displays Qt's QSplashScreen using assets/startup.png.
+# Windows builds a single-file exe with PyInstaller's native bootloader Splash (instant
+# display during onefile extraction). Linux and macOS build onedir bundles (no extraction
+# delay) with pyi_splash excluded, using Qt's QSplashScreen with assets/startup.png.
 splash_items = []
 if USE_PYI_SPLASH:
     splash = Splash(
@@ -102,7 +103,26 @@ if USE_PYI_SPLASH:
     )
     splash_items = [splash, splash.binaries]
 
-if IS_MAC:
+if IS_WIN:
+    exe = EXE(
+        pyz,
+        a.scripts,
+        a.binaries,
+        a.datas,
+        *splash_items,
+        [],
+        name="VideoScanner_v0.4.1",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=False,
+        upx_exclude=[],
+        runtime_tmpdir=None,
+        console=False,
+        disable_windowed_traceback=False,
+        icon=ICON_FILE if os.path.isfile(ICON_FILE) else None,
+    )
+else:
     exe = EXE(
         pyz,
         a.scripts,
@@ -122,31 +142,14 @@ if IS_MAC:
         a.datas,
         strip=False,
         upx=False,
-        name="VideoScanner_v0.4.1",
-    )
-    app = BUNDLE(
-        coll,
-        name="VideoScanner_v0.4.1.app",
-        icon=ICON_FILE if os.path.isfile(ICON_FILE) else None,
-        bundle_identifier="com.divertingpan.videoscanner",
-    )
-else:
-    exe = EXE(
-        pyz,
-        a.scripts,
-        a.binaries,
-        a.datas,
-        *splash_items,
-        [],
-        name="VideoScanner_v0.4.1",
-        debug=False,
-        bootloader_ignore_signals=False,
-        strip=False,
-        upx=False,
         upx_exclude=[],
-        runtime_tmpdir=None,
-        console=False,
-        disable_windowed_traceback=False,
-        icon=ICON_FILE if os.path.isfile(ICON_FILE) else None,
+        name="VideoScanner_v0.4.1",
     )
+    if IS_MAC:
+        app = BUNDLE(
+            coll,
+            name="VideoScanner_v0.4.1.app",
+            icon=ICON_FILE if os.path.isfile(ICON_FILE) else None,
+            bundle_identifier="com.divertingpan.videoscanner",
+        )
 

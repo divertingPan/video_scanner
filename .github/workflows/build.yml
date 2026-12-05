@@ -83,7 +83,7 @@ jobs:
         working-directory: ${{ steps.dirs.outputs.workdir }}
         run: |
           mkdir -p release_out
-          chmod +x dist/VideoScanner_v0.4.1
+          chmod +x dist/VideoScanner_v0.4.1/VideoScanner_v0.4.1
           tar -czf "release_out/${{ matrix.artifact }}.tar.gz" -C dist VideoScanner_v0.4.1
 
       - name: Package macOS artifact

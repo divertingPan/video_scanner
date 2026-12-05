@@ -132,27 +132,44 @@ def _apply_windows_taskbar_icon(win, icon_path: str | None) -> None:
         win._win32_hicons = (h_big, h_small)
 
 
-def _has_pyi_splash() -> bool:
+def _get_pyi_splash():
+    """Return the pyi_splash module if running under a PyInstaller splash bootloader.
+
+    PyInstaller's pyi_splash deletes ``_PYI_SPLASH_IPC`` from ``os.environ`` on first
+    import, so we must check ``sys.modules`` before checking the environment variable.
+    """
+    mod = sys.modules.get("pyi_splash")
+    if mod is not None:
+        return mod
     if not os.environ.get("_PYI_SPLASH_IPC"):
-        return False
+        return None
     with suppress(ModuleNotFoundError, Exception):
         import pyi_splash  # type: ignore
 
-        is_alive = getattr(pyi_splash, "is_alive", None)
+        return pyi_splash
+    return None
+
+
+def _has_pyi_splash() -> bool:
+    mod = _get_pyi_splash()
+    if mod is None:
+        return False
+    with suppress(Exception):
+        is_alive = getattr(mod, "is_alive", None)
         return bool(is_alive()) if callable(is_alive) else True
     return False
 
 
 def _close_pyi_splash() -> None:
-    if not os.environ.get("_PYI_SPLASH_IPC"):
+    mod = _get_pyi_splash()
+    if mod is None:
         return
-    with suppress(ModuleNotFoundError, Exception):
-        import pyi_splash  # type: ignore
-
-        is_alive = getattr(pyi_splash, "is_alive", None)
+    with suppress(Exception):
+        is_alive = getattr(mod, "is_alive", None)
         if not callable(is_alive) or is_alive():
-            pyi_splash.update_text("loaded...")
-            pyi_splash.close()
+            with suppress(Exception):
+                mod.update_text("loaded...")
+            mod.close()
 
 
 def _show_qt_splash(app, splash_path: str | None):
@@ -252,9 +269,9 @@ def main(argv: list[str] | None = None) -> int:
     if not app_icon.isNull():
         win.setWindowIcon(app_icon)
 
-    # Ensure Qt splash stays visible long enough to be perceived on fast startups
+    # Ensure Qt splash stays visible long enough to avoid a 1-frame flash on fast startups
     if qt_splash is not None and splash_shown_at > 0.0:
-        min_display_sec = 0.6
+        min_display_sec = 0.5
         remaining = min_display_sec - (time.monotonic() - splash_shown_at)
         while remaining > 0:
             app.processEvents(QtCore.QEventLoop.ProcessEventsFlag.AllEvents, 20)
